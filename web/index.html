@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Elengine</title>
+<style>
+:root{--bg:#e9efe9;--ink:#14302a;--cell:#fff;--p1:#d6336c;--p2:#1c7ed6;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10231f;--ink:#e3f0ea;--cell:#1d3a33;--p1:#ff6b9d;--p2:#4dabf7}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif;padding:20px;max-width:440px;margin-inline:auto}
+h1{font-size:2rem;margin:0 0 12px}
+button{font:inherit;color:var(--ink);background:var(--cell);border:2px solid var(--ink);border-radius:8px;padding:8px 12px;cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#board{display:grid;gap:6px;margin-top:12px}
+#board button{aspect-ratio:1;border-radius:50%;padding:0;min-width:0}
+#board .p1{background:var(--p1)}#board .p2{background:var(--p2)}
+</style></head><body>
+<h1>Elengine</h1>
+<nav><button id="ttt">Tic tac toe</button><button id="c4">Connect Four</button>
+<button id="new">Main lagi</button><button id="first">Bot jalan dulu</button></nav>
+<p id="status" role="status">Memuat otak…</p>
+<div id="board"></div>
+<script src="app.js"></script>
+</body></html>
