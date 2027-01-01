@@ -28,6 +28,10 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 <nav><button id="ttt">Tic tac toe</button><button id="c4">Connect Four</button>
 <button id="chess">Catur</button><button id="rubik">Rubik</button><button id="new">Main lagi</button><button id="first">Bot jalan dulu</button></nav>
 <p id="status" role="status">Memuat otak…</p>
+<nav id="opts" hidden>
+<label>Level <select id="level"><option value="15000">Santai</option><option value="300000" selected>Serius</option><option value="2000000">Brutal</option></select></label>
+<label>Promosi <select id="promo"><option value="5">Menteri</option><option value="4">Benteng</option><option value="3">Gajah</option><option value="2">Kuda</option></select></label>
+</nav>
 <div id="board"></div>
 <div id="scene" hidden><div id="cube3d"></div></div>
 <nav id="cube" hidden></nav>

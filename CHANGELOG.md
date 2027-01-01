@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Catur: transposition table, killer, null move, LMR, evaluasi baru, buku pembukaan
+- Pilihan level dan promosi
+
 ## 0.3.0
 
 - Catur

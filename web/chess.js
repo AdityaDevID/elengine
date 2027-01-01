@@ -27,7 +27,7 @@ async function tapChess(s, p) {
   if (picked < 0) return;
   const from = picked;
   picked = -1;
-  if (!await call('chess_play', from, s)) return paintChess('Langkah itu tidak sah.');
+  if (!await call('chess_play', from, s, Number($('promo').value))) return paintChess('Langkah itu tidak sah.');
   const st = await call('chess_status');
   if (st >= 1 && st <= 3) { over = true; return paintChess(st === 1 ? 'Skakmat, kamu menang!' : OVER[st]); }
   await botChess();
@@ -36,7 +36,7 @@ async function botChess() {
   const id = run;
   thinking = true;
   await paintChess('Bot berpikir…');
-  await call('chess_bot', 700000);
+  await call('chess_bot', Number($('level').value), 1 + Math.random() * 1e9 | 0);
   const st = await call('chess_status');
   if (id !== run) return;
   thinking = false;

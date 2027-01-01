@@ -116,6 +116,7 @@ function reset(botFirst = false) {
   if (!ready) return;
   run++;
   for (const id of ['ttt', 'c4', 'rubik', 'chess']) $(id).ariaPressed = id === game;
+  $('opts').hidden = game !== 'chess';
   $('cube').hidden = game !== 'rubik';
   $('first').hidden = game === 'rubik';
   $('board').hidden = game === 'rubik';
