@@ -97,7 +97,7 @@ async function solve() {
   busy = false;
   if (id !== run) return;
   steps = sol;
-  $('status').textContent = sol.length ? `${sol.length} langkah: ${sol.map(m => NAMES[m]).join(' ')}. Tekan Langkah.` : 'Sudah selesai.';
+  $('status').textContent = sol.length ? `Terpendek dari ${await call('rubik_found')} solusi: ${sol.length} langkah: ${sol.map(m => NAMES[m]).join(' ')}. Tekan Langkah.` : 'Sudah selesai.';
 }
 // Satu langkah per tekan, supaya bisa diikuti di kubus asli.
 async function step() {
@@ -128,13 +128,14 @@ function human(i) {
 function reset(botFirst = false) {
   if (!ready) return;
   run++;
-  for (const id of ['ttt', 'c4', 'rubik', 'chess']) $(id).ariaPressed = id === game;
+  for (const id of ['ttt', 'c4', 'rubik', 'chess', 'rv']) $(id).ariaPressed = id === game;
   steps = []; showEditor(false);
   $('opts').hidden = game !== 'chess';
   $('cube').hidden = game !== 'rubik';
   $('first').hidden = game === 'rubik';
   $('board').hidden = game === 'rubik';
   $('scene').hidden = game !== 'rubik';
+  if (game === 'rv') { startReversi(botFirst); return; }
   if (game === 'chess') { startChess(botFirst); return; }
   if (game === 'rubik') { call('rubik_reset'); paintCube(); $('status').textContent = 'Acak, lalu Selesaikan. Geser kubus untuk memutar pandangan.'; return; }
   cells = Array(W() * H()).fill(0);

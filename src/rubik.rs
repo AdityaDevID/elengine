@@ -20,6 +20,13 @@ const ALL: [u8; 18] = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
 const P2: [u8; 10] = [0,1,2,4,7,9,10,11,13,16];
 
 impl Cube {
+    fn inverse(&self) -> Cube {
+        let mut r = SOLVED;
+        for i in 0..8 { let j = self.cp[i] as usize; r.cp[j] = i as u8; r.co[j] = (3 - self.co[i]) % 3; }
+        for i in 0..12 { let j = self.ep[i] as usize; r.ep[j] = i as u8; r.eo[j] = self.eo[i]; }
+        r
+    }
+
     pub fn apply(&mut self, m: u8) {
         let t = BASE[m as usize / 3];
         for _ in 0..=m % 3 {
@@ -180,26 +187,40 @@ impl Solver {
         [0, 1, 2].map(|i| self.ids[from + i][&k[from + i]] as usize)
     }
 
-    pub fn solve(&self, cube: Cube) -> Vec<u8> {
-        let start = self.locate(&cube, 0);
-        let mut answer = Vec::new();
-        for total in 0..=12u8 {
-            let found = self.one.search(start, total, &mut Vec::new(), &mut |first| {
-                let mut c = cube;
-                first.iter().for_each(|&m| c.apply(m));
-                let s = self.locate(&c, 3);
-                let mut rest = Vec::new();
-                let max = 11.min(23u8.saturating_sub(first.len() as u8));
-                for d in 0..=max {
-                    if self.two.search(s, d, &mut rest, &mut |_| true) {
-                        answer = first.iter().chain(rest.iter()).copied().collect();
-                        return true;
+    /// Bandingkan banyak solusi (dari kubus dan kebalikannya), ambil yang terpendek.
+    /// Mengembalikan (solusi, jumlah solusi yang ditemukan).
+    pub fn solve(&self, cube: Cube) -> (Vec<u8>, u32) {
+        let mut best: Vec<u8> = Vec::new();
+        let (mut limit, mut found) = (24usize, 0u32);
+        if cube.facelets() == SOLVED.facelets() { return (best, 0); }
+        for inverted in [false, true] {
+            let c0 = if inverted { cube.inverse() } else { cube };
+            let start = self.locate(&c0, 0);
+            let mut tries = 0u32;
+            for total in 0..=12u8 {
+                let stop = self.one.search(start, total, &mut Vec::new(), &mut |first| {
+                    tries += 1;
+                    if first.len() >= limit || tries > 2500 { return true; }
+                    let mut c = c0;
+                    first.iter().for_each(|&m| c.apply(m));
+                    let s = self.locate(&c, 3);
+                    let mut rest = Vec::new();
+                    for d in 0..=11.min(limit - 1 - first.len()) as u8 {
+                        if self.two.search(s, d, &mut rest, &mut |_| true) {
+                            let all: Vec<u8> = first.iter().chain(rest.iter()).copied().collect();
+                            let mut sol = simplify(&all);
+                            if inverted { sol = sol.iter().rev().map(|&m| m / 3 * 3 + 2 - m % 3).collect(); }
+                            found += 1;
+                            if sol.len() < limit { limit = sol.len(); best = sol; }
+                            break;
+                        }
                     }
-                }
-                false
-            });
-            if found { break; }
+                    false
+                });
+                if stop { break; }
+            }
         }
-        simplify(&answer)
+        (best, found)
     }
+
 }

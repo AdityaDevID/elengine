@@ -1,6 +1,7 @@
 pub mod chess;
 mod chess_api;
 pub mod games;
+pub mod reversi;
 pub mod rubik;
 pub mod search;
 
@@ -24,6 +25,7 @@ thread_local! {
     static SOLVER: std::cell::OnceCell<rubik::Solver> = const { std::cell::OnceCell::new() };
     static CUBE: std::cell::Cell<rubik::Cube> = const { std::cell::Cell::new(rubik::SOLVED) };
     static PAINT: std::cell::Cell<[u8; 54]> = const { std::cell::Cell::new([0; 54]) };
+    static FOUND: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static SOLUTION: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
@@ -58,10 +60,25 @@ pub extern "C" fn rubik_load() -> u32 {
 #[no_mangle]
 pub extern "C" fn rubik_solution(i: u32) -> i32 {
     if i == 0 {
-        let s = SOLVER.with(|c| c.get_or_init(rubik::Solver::new).solve(CUBE.get()));
+        let (s, n) = SOLVER.with(|c| c.get_or_init(rubik::Solver::new).solve(CUBE.get()));
+        FOUND.set(n);
         SOLUTION.set(s);
     }
     SOLUTION.with_borrow(|s| s.get(i as usize).map_or(-1, |&m| m as i32))
+}
+
+#[no_mangle]
+pub extern "C" fn rubik_found() -> u32 { FOUND.get() }
+
+#[no_mangle]
+pub extern "C" fn rv_legal(me: u64, op: u64) -> u64 { reversi::legal(me, op) }
+
+#[no_mangle]
+pub extern "C" fn rv_flips(me: u64, op: u64, s: u32) -> u64 { reversi::flips(me, op, s as u8) }
+
+#[no_mangle]
+pub extern "C" fn rv_best(me: u64, op: u64, limit: u32) -> i32 {
+    best_move(&reversi::Reversi { me, op }, limit as u64).map_or(-1, i32::from)
 }
 
 #[cfg(test)]
@@ -102,7 +119,7 @@ mod tests {
             let scramble: Vec<u8> = (0..25).map(|_| { seed = seed.wrapping_mul(1103515245).wrapping_add(12345); ((seed >> 16) % 18) as u8 }).collect();
             let mut c = rubik::SOLVED;
             scramble.iter().for_each(|&m| c.apply(m));
-            let solution = solver.solve(rubik::Cube::from_facelets(&c.facelets()).ok().unwrap());
+            let solution = solver.solve(c).0;
             solution.iter().for_each(|&m| c.apply(m));
             assert!(solution.len() <= 23 && c.facelets() == rubik::SOLVED.facelets());
         }

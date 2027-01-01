@@ -42,3 +42,12 @@ pub extern "C" fn chess_status() -> u32 {
     if p.half >= 100 || repeats >= 3 || bare { return 3; }
     if check { 4 } else { 0 }
 }
+
+/// Saran langkah: dari * 64 + ke, atau -1.
+#[no_mangle]
+pub extern "C" fn chess_hint(limit: u32) -> i32 {
+    GAME.with_borrow(|g| {
+        let (p, past) = g.split_last().unwrap();
+        best_move(p, past, limit as u64, 0).map_or(-1, |m| m.from as i32 * 64 + m.to as i32)
+    })
+}

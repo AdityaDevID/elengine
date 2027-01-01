@@ -36,7 +36,8 @@ Semua perhitungan berjalan di perangkat pemain, tanpa server dan tanpa API key.
 - [x] Rubik (solver dua fase Kociemba)
 - [x] Catur
 - [ ] Gaple
-- [ ] Reversi, dam, gomoku, remi
+- [x] Reversi
+- [ ] Dam, gomoku, remi
 
 ## Menjalankan secara lokal
 

@@ -11,6 +11,8 @@ pub trait Game: Clone {
     fn count(&self) -> i32;
     fn key(&self) -> (u64, u64);
     fn eval(&self) -> i32;
+    /// Skor akhir kalau permainan sudah selesai.
+    fn terminal(&self) -> Option<i32> { self.lost().then(|| -(WIN - self.count())) }
 }
 
 #[derive(Clone, Copy)]
@@ -21,7 +23,7 @@ struct Search { tt: HashMap<(u64, u64), Entry>, nodes: u64, limit: u64, stop: bo
 impl Search {
     fn negamax<G: Game>(&mut self, g: &G, depth: u32, mut a: i32, mut b: i32) -> i32 {
         // makin cepat menang, makin tinggi nilainya
-        if g.lost() { return -(WIN - g.count()); }
+        if let Some(s) = g.terminal() { return s; }
         let mut moves = g.moves();
         if moves.is_empty() { return 0; }
         if depth == 0 { return g.eval(); }

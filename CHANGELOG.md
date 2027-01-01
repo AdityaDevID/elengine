@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Dashboard, sidebar, pencarian, statistik
+- Reversi dan saran langkah
+- Solver Rubik mencari solusi terpendek
+
 ## 0.5.0
 
 - Pilih bidak promosi lewat pop-up
