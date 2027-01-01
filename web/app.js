@@ -85,7 +85,7 @@ async function turnCube(moves, msg) {
   busy = false;
 }
 async function solve() {
-  if (busy) return;
+  if (busy || editing) return;
   busy = true;
   const id = run, sol = [];
   $('status').textContent = 'Mencari solusi…';
@@ -95,9 +95,17 @@ async function solve() {
     sol.push(m);
   }
   busy = false;
-  if (id === run) turnCube(sol, `${sol.length} langkah: ${sol.map(m => NAMES[m]).join(' ')}`);
+  if (id !== run) return;
+  steps = sol;
+  $('status').textContent = sol.length ? `${sol.length} langkah: ${sol.map(m => NAMES[m]).join(' ')}. Tekan Langkah.` : 'Sudah selesai.';
 }
-const scramble = () => turnCube(Array.from({ length: 20 }, () => Math.random() * 18 | 0), 'Diacak.');
+// Satu langkah per tekan, supaya bisa diikuti di kubus asli.
+async function step() {
+  if (busy || !steps.length) return;
+  const m = steps.shift();
+  await turnCube([m], `${NAMES[m]} (sisa ${steps.length})`);
+}
+const scramble = () => (steps = [], !editing) && turnCube(Array.from({ length: 20 }, () => Math.random() * 18 | 0), 'Diacak.');
 function add(text, onclick) {
   const b = document.createElement('button');
   b.textContent = text; b.onclick = onclick;
@@ -105,7 +113,12 @@ function add(text, onclick) {
 }
 add('Acak', scramble);
 add('Selesaikan', solve);
-[...'URFDLB'].forEach((f, n) => { add(f, () => turnCube([n * 3], '')); add(f + "'", () => turnCube([n * 3 + 2], '')); });
+add('Langkah ▶', step);
+add('Isi warna', editCube);
+[...'URFDLB'].forEach((f, n) => {
+  const turn = m => () => { if (!editing) { steps = []; turnCube([m], ''); } };
+  add(f, turn(n * 3)); add(f + "'", turn(n * 3 + 2));
+});
 
 function human(i) {
   if (!ready || over || botTurn) return;
@@ -116,6 +129,7 @@ function reset(botFirst = false) {
   if (!ready) return;
   run++;
   for (const id of ['ttt', 'c4', 'rubik', 'chess']) $(id).ariaPressed = id === game;
+  steps = []; showEditor(false);
   $('opts').hidden = game !== 'chess';
   $('cube').hidden = game !== 'rubik';
   $('first').hidden = game === 'rubik';

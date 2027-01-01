@@ -23,6 +23,10 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #board.chess .dark{background:#769656}
 #board.chess .w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}#board.chess .b{color:#111}
 #board.chess .sel{background:#f6f669}
+#promo{justify-content:center;margin-top:8px}#promo button{font-size:44px;background:#769656;width:64px;height:64px;padding:0}
+#promo .w{color:#fff;text-shadow:0 0 2px #000}#promo .b{color:#111}
+#net{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;margin:8px 0}#net button{aspect-ratio:1;padding:0;min-width:0;border-width:1px;border-radius:3px}
+#palette{margin-bottom:8px}#palette button{width:44px;height:44px}#palette button[aria-pressed=true]{border-width:5px}
 </style></head><body>
 <h1>Elengine</h1>
 <nav><button id="ttt">Tic tac toe</button><button id="c4">Connect Four</button>
@@ -30,9 +34,10 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 <p id="status" role="status">Memuat otak…</p>
 <nav id="opts" hidden>
 <label>Level <select id="level"><option value="15000">Santai</option><option value="300000" selected>Serius</option><option value="2000000">Brutal</option></select></label>
-<label>Promosi <select id="promo"><option value="5">Menteri</option><option value="4">Benteng</option><option value="3">Gajah</option><option value="2">Kuda</option></select></label>
 </nav>
 <div id="board"></div>
+<nav id="promo" hidden></nav>
+<div id="editor" hidden><div id="net"></div><nav id="palette"></nav><button onclick="usePaint()">Pakai warna ini</button> <button onclick="showEditor(false)">Batal</button></div>
 <div id="scene" hidden><div id="cube3d"></div></div>
 <nav id="cube" hidden></nav>
 <script src="cube.js"></script>

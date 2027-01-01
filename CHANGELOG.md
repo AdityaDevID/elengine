@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Pilih bidak promosi lewat pop-up
+- Isi warna Rubik manual dan mode langkah demi langkah
+
 ## 0.4.0
 
 - Catur: transposition table, killer, null move, LMR, evaluasi baru, buku pembukaan

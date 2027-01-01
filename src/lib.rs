@@ -22,28 +22,43 @@ pub extern "C" fn c4_best(me: u64, all: u64, limit: u32) -> i32 {
 
 thread_local! {
     static SOLVER: std::cell::OnceCell<rubik::Solver> = const { std::cell::OnceCell::new() };
-    static HISTORY: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+    static CUBE: std::cell::Cell<rubik::Cube> = const { std::cell::Cell::new(rubik::SOLVED) };
+    static PAINT: std::cell::Cell<[u8; 54]> = const { std::cell::Cell::new([0; 54]) };
     static SOLUTION: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[no_mangle]
-pub extern "C" fn rubik_reset() { HISTORY.with_borrow_mut(Vec::clear); }
+pub extern "C" fn rubik_reset() { CUBE.set(rubik::SOLVED); }
 
 #[no_mangle]
-pub extern "C" fn rubik_move(m: u32) { if m < 18 { HISTORY.with_borrow_mut(|h| h.push(m as u8)); } }
+pub extern "C" fn rubik_move(m: u32) {
+    if m < 18 { let mut c = CUBE.get(); c.apply(m as u8); CUBE.set(c); }
+}
 
 #[no_mangle]
-pub extern "C" fn rubik_facelet(i: u32) -> u32 {
-    let mut c = rubik::SOLVED;
-    HISTORY.with_borrow(|h| h.iter().for_each(|&m| c.apply(m)));
-    c.facelets()[i as usize % 54] as u32
+pub extern "C" fn rubik_facelet(i: u32) -> u32 { CUBE.get().facelets()[i as usize % 54] as u32 }
+
+#[no_mangle]
+pub extern "C" fn rubik_paint(i: u32, color: u32) {
+    let mut p = PAINT.get();
+    p[i as usize % 54] = color as u8;
+    PAINT.set(p);
+}
+
+/// Pakai warna hasil `rubik_paint`. 0 = sukses, selain itu kode kesalahan.
+#[no_mangle]
+pub extern "C" fn rubik_load() -> u32 {
+    match rubik::Cube::from_facelets(&PAINT.get()) {
+        Ok(c) => { CUBE.set(c); 0 }
+        Err(e) => e,
+    }
 }
 
 /// Langkah solusi ke-`i`, atau -1 kalau sudah habis. Dihitung sekali saat `i` = 0.
 #[no_mangle]
 pub extern "C" fn rubik_solution(i: u32) -> i32 {
     if i == 0 {
-        let s = HISTORY.with_borrow(|h| SOLVER.with(|c| c.get_or_init(rubik::Solver::new).solve(h)));
+        let s = SOLVER.with(|c| c.get_or_init(rubik::Solver::new).solve(CUBE.get()));
         SOLUTION.set(s);
     }
     SOLUTION.with_borrow(|s| s.get(i as usize).map_or(-1, |&m| m as i32))
@@ -85,9 +100,10 @@ mod tests {
         let mut seed = 7u32;
         for _ in 0..10 {
             let scramble: Vec<u8> = (0..25).map(|_| { seed = seed.wrapping_mul(1103515245).wrapping_add(12345); ((seed >> 16) % 18) as u8 }).collect();
-            let solution = solver.solve(&scramble);
             let mut c = rubik::SOLVED;
-            scramble.iter().chain(&solution).for_each(|&m| c.apply(m));
+            scramble.iter().for_each(|&m| c.apply(m));
+            let solution = solver.solve(rubik::Cube::from_facelets(&c.facelets()).ok().unwrap());
+            solution.iter().for_each(|&m| c.apply(m));
             assert!(solution.len() <= 23 && c.facelets() == rubik::SOLVED.facelets());
         }
     }
@@ -97,5 +113,12 @@ mod tests {
         let p = chess::Pos::start();
         assert_eq!(chess::perft(&p, 3), 8_902);
         assert_eq!(chess::perft(&p, 4), 197_281);
+    }
+
+    #[test]
+    fn rubik_tolak_warna_mustahil() {
+        let mut f = rubik::SOLVED.facelets();
+        f.swap(7, 19); // satu rusuk terbalik
+        assert_eq!(rubik::Cube::from_facelets(&f).err(), Some(6));
     }
 }

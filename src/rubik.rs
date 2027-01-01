@@ -14,6 +14,8 @@ const BASE: [Cube; 6] = [
     Cube { cp: [0,2,6,3,4,1,5,7], co: [0,1,2,0,0,2,1,0], ep: [0,1,10,3,4,5,9,7,8,2,6,11], eo: [0;12] },
     Cube { cp: [0,1,3,7,4,5,2,6], co: [0,0,1,2,0,0,2,1], ep: [0,1,2,11,4,5,6,10,8,9,3,7], eo: [0,0,0,1,0,0,0,1,0,0,1,1] },
 ];
+const C: [[usize; 3]; 8] = [[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
+const E: [[usize; 2]; 12] = [[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
 const ALL: [u8; 18] = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
 const P2: [u8; 10] = [0,1,2,4,7,9,10,11,13,16];
 
@@ -29,13 +31,38 @@ impl Cube {
 
     /// Warna (indeks sisi) untuk 54 stiker.
     pub fn facelets(&self) -> [u8; 54] {
-        const C: [[usize; 3]; 8] = [[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
-        const E: [[usize; 2]; 12] = [[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
         let mut f = [0u8; 54];
         for (i, v) in f.iter_mut().enumerate() { *v = (i / 9) as u8; }
         for i in 0..8 { for n in 0..3 { f[C[i][(n + self.co[i] as usize) % 3]] = (C[self.cp[i] as usize][n] / 9) as u8; } }
         for i in 0..12 { for n in 0..2 { f[E[i][(n + self.eo[i] as usize) % 2]] = (E[self.ep[i] as usize][n] / 9) as u8; } }
         f
+    }
+
+    /// Kebalikan `facelets`: bangun kubus dari warna stiker, tolak kalau mustahil.
+    pub fn from_facelets(f: &[u8; 54]) -> Result<Cube, u32> {
+        if (0..6).any(|c| f.iter().filter(|&&x| x == c).count() != 9) { return Err(1); }
+        if (0..6).any(|i| f[i * 9 + 4] != i as u8) { return Err(2); }
+        let mut cube = SOLVED;
+        let mut used = [false; 20];
+        for i in 0..8 {
+            let found = (0..8).flat_map(|j| (0..3).map(move |o| (j, o)))
+                .find(|&(j, o)| (0..3).all(|n| f[C[i][(n + o) % 3]] == (C[j][n] / 9) as u8));
+            let (j, o) = found.ok_or(3u32)?;
+            if std::mem::replace(&mut used[j], true) { return Err(3); }
+            cube.cp[i] = j as u8; cube.co[i] = o as u8;
+        }
+        for i in 0..12 {
+            let found = (0..12).flat_map(|j| (0..2).map(move |o| (j, o)))
+                .find(|&(j, o)| (0..2).all(|n| f[E[i][(n + o) % 2]] == (E[j][n] / 9) as u8));
+            let (j, o) = found.ok_or(4u32)?;
+            if std::mem::replace(&mut used[8 + j], true) { return Err(4); }
+            cube.ep[i] = j as u8; cube.eo[i] = o as u8;
+        }
+        let odd = |p: &[u8]| (0..p.len()).flat_map(|i| (i + 1..p.len()).map(move |j| (i, j))).filter(|&(i, j)| p[i] > p[j]).count() % 2;
+        if cube.co.iter().map(|&x| x as u32).sum::<u32>() % 3 != 0 { return Err(5); }
+        if cube.eo.iter().map(|&x| x as u32).sum::<u32>() % 2 != 0 { return Err(6); }
+        if odd(&cube.cp) != odd(&cube.ep) { return Err(7); }
+        Ok(cube)
     }
 }
 
@@ -108,6 +135,22 @@ impl Phase {
     }
 }
 
+/// Gabungkan putaran berurutan di sisi yang sama, mis. R R2 jadi R'.
+fn simplify(moves: &[u8]) -> Vec<u8> {
+    let mut out: Vec<u8> = Vec::new();
+    for &m in moves {
+        match out.last() {
+            Some(&l) if l / 3 == m / 3 => {
+                out.pop();
+                let turns = (l % 3 + m % 3 + 2) % 4;
+                if turns != 0 { out.push(m / 3 * 3 + turns - 1); }
+            }
+            _ => out.push(m),
+        }
+    }
+    out
+}
+
 pub struct Solver { one: Phase, two: Phase, ids: [HashMap<u64, u16>; 6] }
 
 fn keys(c: &Cube) -> [u64; 6] {
@@ -137,10 +180,7 @@ impl Solver {
         [0, 1, 2].map(|i| self.ids[from + i][&k[from + i]] as usize)
     }
 
-    /// `history` = langkah pengacak dari keadaan selesai.
-    pub fn solve(&self, history: &[u8]) -> Vec<u8> {
-        let mut cube = SOLVED;
-        history.iter().for_each(|&m| cube.apply(m));
+    pub fn solve(&self, cube: Cube) -> Vec<u8> {
         let start = self.locate(&cube, 0);
         let mut answer = Vec::new();
         for total in 0..=12u8 {
@@ -160,6 +200,6 @@ impl Solver {
             });
             if found { break; }
         }
-        answer
+        simplify(&answer)
     }
 }

@@ -44,3 +44,51 @@ async function animateTurn(m) {
   await paintCube();
   anims.forEach(a => a.cancel());
 }
+
+// Isi warna manual lewat jaring kubus, lalu dikirim ke Rust.
+let paint = [], brush = 0, editing = false, steps = [];
+const ERRORS = ['', 'Tiap warna harus pas 9 kotak.', 'Warna tengah tidak boleh diubah.', 'Ada sudut yang mustahil, cek lagi.',
+  'Ada rusuk yang mustahil, cek lagi.', 'Ada sudut terputar, cek lagi.', 'Ada rusuk terbalik, cek lagi.', 'Dua kepingan tertukar, cek lagi.'];
+
+function showEditor(on) {
+  editing = on;
+  $('editor').hidden = !on;
+  $('scene').hidden = on;
+}
+function drawEditor() {
+  const at = [[3,0],[6,3],[3,3],[3,6],[0,3],[9,3]];
+  $('net').replaceChildren(...paint.map((c, i) => {
+    const b = document.createElement('button');
+    const [x, y] = at[Math.floor(i / 9)];
+    b.style.background = COLORS[c];
+    b.style.gridColumn = x + i % 3 + 1;
+    b.style.gridRow = y + Math.floor(i % 9 / 3) + 1;
+    b.ariaLabel = 'sisi ' + 'URFDLB'[Math.floor(i / 9)] + ' kotak ' + (i % 9 + 1);
+    b.onclick = () => { if (i % 9 !== 4) { paint[i] = brush; drawEditor(); } };
+    return b;
+  }));
+  $('palette').replaceChildren(...COLORS.map((c, i) => {
+    const b = document.createElement('button');
+    b.style.background = c;
+    b.ariaLabel = 'warna ' + ['putih', 'merah', 'hijau', 'kuning', 'oranye', 'biru'][i];
+    b.ariaPressed = i === brush;
+    b.onclick = () => { brush = i; drawEditor(); };
+    return b;
+  }));
+}
+async function editCube() {
+  if (busy) return;
+  steps = [];
+  paint = await Promise.all(Array.from({ length: 54 }, (_, i) => call('rubik_facelet', i)));
+  showEditor(true);
+  drawEditor();
+  $('status').textContent = 'Putih di atas, hijau di depan. Sisi atas: hijau di bawah jaring. Sisi bawah: hijau di atas.';
+}
+async function usePaint() {
+  for (let i = 0; i < 54; i++) await call('rubik_paint', i, paint[i]);
+  const err = await call('rubik_load');
+  if (err) { $('status').textContent = ERRORS[err]; return; }
+  showEditor(false);
+  await paintCube();
+  $('status').textContent = 'Warna diterima. Tekan Selesaikan.';
+}
