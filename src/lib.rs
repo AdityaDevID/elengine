@@ -1,3 +1,5 @@
+pub mod chess;
+mod chess_api;
 pub mod games;
 pub mod rubik;
 pub mod search;
@@ -88,5 +90,12 @@ mod tests {
             scramble.iter().chain(&solution).for_each(|&m| c.apply(m));
             assert!(solution.len() <= 23 && c.facelets() == rubik::SOLVED.facelets());
         }
+    }
+
+    #[test]
+    fn catur_perft() {
+        let p = chess::Pos::start();
+        assert_eq!(chess::perft(&p, 3), 8_902);
+        assert_eq!(chess::perft(&p, 4), 197_281);
     }
 }

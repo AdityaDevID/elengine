@@ -25,6 +25,8 @@ Semua perhitungan berjalan di perangkat pemain, tanpa server dan tanpa API key.
 - Transposition table
 - Bitboard untuk Tic Tac Toe dan Connect Four
 - Solver Rubik dua fase, maksimal 23 langkah
+- Catur dengan aturan lengkap
+- Kubus Rubik 3D
 - Tanpa dependensi eksternal
 
 ## Roadmap
@@ -32,7 +34,7 @@ Semua perhitungan berjalan di perangkat pemain, tanpa server dan tanpa API key.
 - [x] Tic Tac Toe
 - [x] Connect Four
 - [x] Rubik (solver dua fase Kociemba)
-- [ ] Catur
+- [x] Catur
 - [ ] Gaple
 - [ ] Reversi, dam, gomoku, remi
 

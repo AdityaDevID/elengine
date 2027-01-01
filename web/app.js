@@ -30,6 +30,7 @@ function target(i) {
   return -1;
 }
 function draw(msg) {
+  $('board').className = '';
   $('status').textContent = msg;
   $('board').style.gridTemplateColumns = `repeat(${W()},1fr)`;
   $('board').replaceChildren(...cells.map((v, i) => {
@@ -68,28 +69,9 @@ async function bot() {
   if (id === run) move(game === 'ttt' ? m : target(m));
 }
 
-const COLORS = ['#f8f9fa', '#e03131', '#2f9e44', '#ffd43b', '#f76707', '#1971c2'];
 const NAMES = [...'URFDLB'].flatMap(f => [f, f + '2', f + "'"]);
 let busy = false;
 
-async function drawCube(msg) {
-  const colors = await Promise.all(Array.from({ length: 54 }, (_, i) => call('rubik_facelet', i)));
-  if (game !== 'rubik') return;
-  $('status').textContent = msg;
-  $('board').style.gridTemplateColumns = 'repeat(12,1fr)';
-  // posisi tiap sisi pada jaring kubus: [kolom, baris]
-  const at = [[3,0],[6,3],[3,3],[3,6],[0,3],[9,3]];
-  $('board').replaceChildren(...colors.map((c, i) => {
-    const b = document.createElement('button');
-    const [x, y] = at[Math.floor(i / 9)];
-    b.className = 's';
-    b.style.background = COLORS[c];
-    b.style.gridColumn = x + i % 3 + 1;
-    b.style.gridRow = y + Math.floor(i % 9 / 3) + 1;
-    b.ariaLabel = 'stiker ' + 'URFDLB'[c];
-    return b;
-  }));
-}
 async function turnCube(moves, msg) {
   if (busy) return;
   busy = true;
@@ -97,8 +79,8 @@ async function turnCube(moves, msg) {
   for (const m of moves) {
     if (id !== run) break;
     await call('rubik_move', m);
-    await drawCube(msg);
-    await new Promise(r => setTimeout(r, 120));
+    $('status').textContent = msg;
+    await animateTurn(m);
   }
   busy = false;
 }
@@ -133,10 +115,13 @@ function human(i) {
 function reset(botFirst = false) {
   if (!ready) return;
   run++;
-  for (const id of ['ttt', 'c4', 'rubik']) $(id).ariaPressed = id === game;
+  for (const id of ['ttt', 'c4', 'rubik', 'chess']) $(id).ariaPressed = id === game;
   $('cube').hidden = game !== 'rubik';
   $('first').hidden = game === 'rubik';
-  if (game === 'rubik') { call('rubik_reset'); drawCube('Acak, lalu tekan Selesaikan.'); return; }
+  $('board').hidden = game === 'rubik';
+  $('scene').hidden = game !== 'rubik';
+  if (game === 'chess') { startChess(botFirst); return; }
+  if (game === 'rubik') { call('rubik_reset'); paintCube(); $('status').textContent = 'Acak, lalu Selesaikan. Geser kubus untuk memutar pandangan.'; return; }
   cells = Array(W() * H()).fill(0);
   turn = 1; over = false; botTurn = botFirst;
   draw(botFirst ? 'Bot berpikir…' : 'Giliran kamu.');
@@ -147,3 +132,4 @@ $('c4').onclick = () => { game = 'c4'; reset(); };
 $('new').onclick = () => reset();
 $('first').onclick = () => reset(true);
 $('rubik').onclick = () => { game = 'rubik'; reset(); };
+$('chess').onclick = () => { game = 'chess'; reset(); };

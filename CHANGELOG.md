@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Catur
+- Tampilan Rubik 3D
+
 ## 0.2.0
 
 - Connect Four jauh lebih kuat

@@ -15,12 +15,23 @@ button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 [hidden]{display:none!important}
 #cube{margin-top:12px}
 #board .s{border-radius:4px;border-width:1px}
+#scene{height:300px;display:grid;place-items:center;perspective:900px;touch-action:none;cursor:grab}
+#cube3d{width:0;height:0;position:relative;transform-style:preserve-3d;transform:rotateX(-28deg) rotateY(-35deg)}
+#cube3d i{position:absolute;width:56px;height:56px;margin:-28px;box-sizing:border-box;border:3px solid #111;border-radius:9px;backface-visibility:hidden}
+#board.chess{gap:0;border:2px solid var(--ink)}
+#board.chess button{border:0;border-radius:0;font-size:min(9vw,40px);line-height:1;background:#eeeed2}
+#board.chess .dark{background:#769656}
+#board.chess .w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000}#board.chess .b{color:#111}
+#board.chess .sel{background:#f6f669}
 </style></head><body>
 <h1>Elengine</h1>
 <nav><button id="ttt">Tic tac toe</button><button id="c4">Connect Four</button>
-<button id="rubik">Rubik</button><button id="new">Main lagi</button><button id="first">Bot jalan dulu</button></nav>
+<button id="chess">Catur</button><button id="rubik">Rubik</button><button id="new">Main lagi</button><button id="first">Bot jalan dulu</button></nav>
 <p id="status" role="status">Memuat otak…</p>
 <div id="board"></div>
+<div id="scene" hidden><div id="cube3d"></div></div>
 <nav id="cube" hidden></nav>
+<script src="cube.js"></script>
+<script src="chess.js"></script>
 <script src="app.js"></script>
 </body></html>
