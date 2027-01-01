@@ -24,13 +24,14 @@ Semua perhitungan berjalan di perangkat pemain, tanpa server dan tanpa API key.
 - Iterative deepening dengan batas jumlah node
 - Transposition table
 - Bitboard untuk Tic Tac Toe dan Connect Four
+- Solver Rubik dua fase, maksimal 23 langkah
 - Tanpa dependensi eksternal
 
 ## Roadmap
 
 - [x] Tic Tac Toe
 - [x] Connect Four
-- [ ] Rubik
+- [x] Rubik (solver dua fase Kociemba)
 - [ ] Catur
 - [ ] Gaple
 - [ ] Reversi, dam, gomoku, remi

@@ -25,26 +25,40 @@ fn four(p: u64) -> bool {
     [1, 7, 6, 8].iter().any(|&d| { let x = p & (p >> d); x & (x >> (2 * d)) != 0 })
 }
 
-/// Nilai jendela 4 kotak yang belum diblok lawan.
-fn potential(p: u64, o: u64) -> i32 {
-    let mut total = 0;
-    for (dc, dr) in [(1i32, 0i32), (0, 1), (1, 1), (1, -1)] {
-        for c in 0..7 {
-            for r in 0..6 {
-                let (ec, er) = (c + 3 * dc, r + 3 * dr);
-                if ec > 6 || !(0..6).contains(&er) { continue; }
-                let mut w = 0u64;
-                for i in 0..4 { w |= 1 << ((c + i * dc) * 7 + r + i * dr); }
-                if w & o == 0 { total += [0, 1, 5, 25, 0][(w & p).count_ones() as usize]; }
-            }
-        }
+const BOTTOM: u64 = 0x0040810204081;
+const BOARD: u64 = BOTTOM * 63;
+
+/// Kotak kosong yang akan melengkapi empat sebaris untuk `p`.
+fn threats(p: u64, all: u64) -> u64 {
+    let mut r = (p << 1) & (p << 2) & (p << 3);
+    for d in [7, 6, 8] {
+        let x = (p << d) & (p << (2 * d));
+        r |= x & (p << (3 * d));
+        r |= x & (p >> d);
+        let y = (p >> d) & (p >> (2 * d));
+        r |= y & (p << d);
+        r |= y & (p >> (3 * d));
     }
-    total
+    r & (BOARD ^ all)
 }
 
 impl Game for Connect4 {
+    /// Menang langsung, wajib blok, jangan kasih pijakan, lalu urutkan dari ancaman terbanyak.
     fn moves(&self) -> Vec<u8> {
-        [3, 2, 4, 1, 5, 0, 6].into_iter().filter(|c| self.all & (1 << (c * 7 + 5)) == 0).collect()
+        let open = (self.all + BOTTOM) & BOARD;
+        let opp = threats(self.me ^ self.all, self.all);
+        let mut pick = open & threats(self.me, self.all);
+        if pick == 0 {
+            pick = if open & opp != 0 { open & opp } else { open };
+            let safe = pick & !(opp >> 1);
+            if safe != 0 { pick = safe; }
+        }
+        let mut m: Vec<u8> = [3, 2, 4, 1, 5, 0, 6].into_iter().filter(|c| pick & (63 << (c * 7)) != 0).collect();
+        m.sort_by_key(|&c| {
+            let bit = pick & (63 << (c * 7));
+            std::cmp::Reverse(threats(self.me | bit, self.all | bit).count_ones())
+        });
+        m
     }
     fn play(&mut self, c: u8) {
         self.me ^= self.all;
@@ -53,8 +67,15 @@ impl Game for Connect4 {
     fn lost(&self) -> bool { four(self.me ^ self.all) }
     fn count(&self) -> i32 { self.all.count_ones() as i32 }
     fn key(&self) -> (u64, u64) { (self.me, self.all) }
+    /// Ancaman di baris ganjil menguntungkan pemain pertama, baris genap pemain kedua.
     fn eval(&self) -> i32 {
-        let opp = self.me ^ self.all;
-        potential(self.me, opp) - potential(opp, self.me)
+        let first = self.count() % 2 == 0;
+        let score = |p: u64, is_first: bool| {
+            let t = threats(p, self.all);
+            let good = if is_first { BOTTOM * 0b010101 } else { BOTTOM * 0b101010 };
+            let center = (p & (63 << 21)).count_ones() * 3 + (p & (63 << 14 | 63 << 28)).count_ones();
+            (t.count_ones() * 12 + (t & good).count_ones() * 25 + center) as i32
+        };
+        score(self.me, first) - score(self.me ^ self.all, !first)
     }
 }

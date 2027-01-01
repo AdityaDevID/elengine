@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Connect Four jauh lebih kuat
+- Solver Rubik
+- Otak berjalan di Web Worker
+
 ## 0.1.0
 
 - Mesin pencari alpha-beta

@@ -1,0 +1,165 @@
+//! Solver Rubik dua fase (Kociemba). Urutan sisi: U R F D L B; langkah = sisi*3 + (putaran-1).
+use std::collections::HashMap;
+
+#[derive(Clone, Copy)]
+pub struct Cube { cp: [u8; 8], co: [u8; 8], ep: [u8; 12], eo: [u8; 12] }
+
+pub const SOLVED: Cube = Cube { cp: [0,1,2,3,4,5,6,7], co: [0; 8], ep: [0,1,2,3,4,5,6,7,8,9,10,11], eo: [0; 12] };
+
+const BASE: [Cube; 6] = [
+    Cube { cp: [3,0,1,2,4,5,6,7], co: [0;8], ep: [3,0,1,2,4,5,6,7,8,9,10,11], eo: [0;12] },
+    Cube { cp: [4,1,2,0,7,5,6,3], co: [2,0,0,1,1,0,0,2], ep: [8,1,2,3,11,5,6,7,4,9,10,0], eo: [0;12] },
+    Cube { cp: [1,5,2,3,0,4,6,7], co: [1,2,0,0,2,1,0,0], ep: [0,9,2,3,4,8,6,7,1,5,10,11], eo: [0,1,0,0,0,1,0,0,1,1,0,0] },
+    Cube { cp: [0,1,2,3,5,6,7,4], co: [0;8], ep: [0,1,2,3,5,6,7,4,8,9,10,11], eo: [0;12] },
+    Cube { cp: [0,2,6,3,4,1,5,7], co: [0,1,2,0,0,2,1,0], ep: [0,1,10,3,4,5,9,7,8,2,6,11], eo: [0;12] },
+    Cube { cp: [0,1,3,7,4,5,2,6], co: [0,0,1,2,0,0,2,1], ep: [0,1,2,11,4,5,6,10,8,9,3,7], eo: [0,0,0,1,0,0,0,1,0,0,1,1] },
+];
+const ALL: [u8; 18] = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
+const P2: [u8; 10] = [0,1,2,4,7,9,10,11,13,16];
+
+impl Cube {
+    pub fn apply(&mut self, m: u8) {
+        let t = BASE[m as usize / 3];
+        for _ in 0..=m % 3 {
+            let a = *self;
+            for i in 0..8 { let j = t.cp[i] as usize; self.cp[i] = a.cp[j]; self.co[i] = (a.co[j] + t.co[i]) % 3; }
+            for i in 0..12 { let j = t.ep[i] as usize; self.ep[i] = a.ep[j]; self.eo[i] = (a.eo[j] + t.eo[i]) % 2; }
+        }
+    }
+
+    /// Warna (indeks sisi) untuk 54 stiker.
+    pub fn facelets(&self) -> [u8; 54] {
+        const C: [[usize; 3]; 8] = [[8,9,20],[6,18,38],[0,36,47],[2,45,11],[29,26,15],[27,44,24],[33,53,42],[35,17,51]];
+        const E: [[usize; 2]; 12] = [[5,10],[7,19],[3,37],[1,46],[32,16],[28,25],[30,43],[34,52],[23,12],[21,41],[50,39],[48,14]];
+        let mut f = [0u8; 54];
+        for (i, v) in f.iter_mut().enumerate() { *v = (i / 9) as u8; }
+        for i in 0..8 { for n in 0..3 { f[C[i][(n + self.co[i] as usize) % 3]] = (C[self.cp[i] as usize][n] / 9) as u8; } }
+        for i in 0..12 { for n in 0..2 { f[E[i][(n + self.eo[i] as usize) % 2]] = (E[self.ep[i] as usize][n] / 9) as u8; } }
+        f
+    }
+}
+
+fn pack(v: impl Iterator<Item = u8>) -> u64 { v.fold(0, |k, x| k * 16 + x as u64) }
+
+/// Satu koordinat: tabel transisi, dibangun dengan BFS dari keadaan selesai (id 0).
+fn coord(moves: &[u8], key: impl Fn(&Cube) -> u64) -> (Vec<Vec<u16>>, HashMap<u64, u16>) {
+    let mut ids = HashMap::from([(key(&SOLVED), 0u16)]);
+    let (mut reps, mut next) = (vec![SOLVED], Vec::new());
+    let mut i = 0;
+    while i < reps.len() {
+        let row = moves.iter().map(|&m| {
+            let mut c = reps[i];
+            c.apply(m);
+            let n = ids.len() as u16;
+            *ids.entry(key(&c)).or_insert_with(|| { reps.push(c); n })
+        }).collect();
+        next.push(row);
+        i += 1;
+    }
+    (next, ids)
+}
+
+type Table = Vec<Vec<u16>>;
+
+/// Jarak minimum ke selesai untuk pasangan dua koordinat.
+fn prune(a: &Table, b: &Table) -> Vec<u8> {
+    let mut d = vec![255u8; a.len() * b.len()];
+    d[0] = 0;
+    let mut queue = vec![(0usize, 0usize)];
+    let mut i = 0;
+    while i < queue.len() {
+        let (x, y) = queue[i];
+        for m in 0..a[x].len() {
+            let (p, q) = (a[x][m] as usize, b[y][m] as usize);
+            if d[p * b.len() + q] == 255 {
+                d[p * b.len() + q] = d[x * b.len() + y] + 1;
+                queue.push((p, q));
+            }
+        }
+        i += 1;
+    }
+    d
+}
+
+struct Phase { t: [Table; 3], d: [Vec<u8>; 2], moves: &'static [u8] }
+
+impl Phase {
+    /// Koordinat ketiga (indeks 2) dipakai bersama oleh kedua tabel pruning.
+    fn new(t: [Table; 3], moves: &'static [u8]) -> Self {
+        let d = [prune(&t[0], &t[2]), prune(&t[1], &t[2])];
+        Phase { t, d, moves }
+    }
+    fn search(&self, s: [usize; 3], depth: u8, path: &mut Vec<u8>, done: &mut dyn FnMut(&mut Vec<u8>) -> bool) -> bool {
+        let n = self.t[2].len();
+        let h = self.d[0][s[0] * n + s[2]].max(self.d[1][s[1] * n + s[2]]);
+        if h > depth { return false; }
+        if depth == 0 { return done(path); }
+        for (i, &m) in self.moves.iter().enumerate() {
+            if let Some(&l) = path.last() {
+                let (f, lf) = (m / 3, l / 3);
+                if f == lf || f + 3 == lf { continue; }
+            }
+            path.push(m);
+            let s2 = [0, 1, 2].map(|k| self.t[k][s[k]][i] as usize);
+            if self.search(s2, depth - 1, path, done) { return true; }
+            path.pop();
+        }
+        false
+    }
+}
+
+pub struct Solver { one: Phase, two: Phase, ids: [HashMap<u64, u16>; 6] }
+
+fn keys(c: &Cube) -> [u64; 6] {
+    [
+        pack(c.co.into_iter()),
+        pack(c.eo.into_iter()),
+        pack(c.ep.iter().map(|&e| (e >= 8) as u8)),
+        pack(c.cp.into_iter()),
+        pack(c.ep[..8].iter().copied()),
+        pack(c.ep[8..].iter().copied()),
+    ]
+}
+
+impl Solver {
+    pub fn new() -> Self {
+        let [a, b, c] = [0, 1, 2].map(|k| coord(&ALL, move |x| keys(x)[k]));
+        let [d, e, f] = [3, 4, 5].map(|k| coord(&P2, move |x| keys(x)[k]));
+        Solver {
+            one: Phase::new([a.0, b.0, c.0], &ALL),
+            two: Phase::new([d.0, e.0, f.0], &P2),
+            ids: [a.1, b.1, c.1, d.1, e.1, f.1],
+        }
+    }
+
+    fn locate(&self, c: &Cube, from: usize) -> [usize; 3] {
+        let k = keys(c);
+        [0, 1, 2].map(|i| self.ids[from + i][&k[from + i]] as usize)
+    }
+
+    /// `history` = langkah pengacak dari keadaan selesai.
+    pub fn solve(&self, history: &[u8]) -> Vec<u8> {
+        let mut cube = SOLVED;
+        history.iter().for_each(|&m| cube.apply(m));
+        let start = self.locate(&cube, 0);
+        let mut answer = Vec::new();
+        for total in 0..=12u8 {
+            let found = self.one.search(start, total, &mut Vec::new(), &mut |first| {
+                let mut c = cube;
+                first.iter().for_each(|&m| c.apply(m));
+                let s = self.locate(&c, 3);
+                let mut rest = Vec::new();
+                let max = 11.min(23u8.saturating_sub(first.len() as u8));
+                for d in 0..=max {
+                    if self.two.search(s, d, &mut rest, &mut |_| true) {
+                        answer = first.iter().chain(rest.iter()).copied().collect();
+                        return true;
+                    }
+                }
+                false
+            });
+            if found { break; }
+        }
+        answer
+    }
+}
